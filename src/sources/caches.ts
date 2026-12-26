@@ -9,20 +9,20 @@ export type KinopoiskEntry = {
   votes: number | null;
 };
 
-const ttlByRating = ({ rating }: { rating: number | null }) => (
+const ttlMsByRating = ({ rating }: { rating: number | null }) => (
   rating === null ? CONFIG.missCacheTtlMs : CONFIG.cacheTtlMs
 );
 
-export const imdbCache = createCache<ImdbRating>({ name: 'imdb', version: 1, ttl: ttlByRating });
+export const imdbCache = createCache<ImdbRating>({ name: 'imdb', version: 1, ttlMs: ttlMsByRating });
 // Version 2 drops entries that stored Kinopoisk's 0 as a rating.
-export const kinopoiskCache = createCache<KinopoiskEntry>({ name: 'kinopoisk', version: 2, ttl: ttlByRating });
+export const kinopoiskCache = createCache<KinopoiskEntry>({ name: 'kinopoisk', version: 2, ttlMs: ttlMsByRating });
 
 export const imdbIdCacheKey = (wikidataProperty: string, catalogId: string) => `${wikidataProperty}:${catalogId}`;
 
 export const imdbIdCache = createCache<{ imdbId: string | null }>({
   name: 'imdb-id',
   version: 1,
-  ttl: ({ imdbId }) => (imdbId === null ? CONFIG.missCacheTtlMs : CONFIG.idCacheTtlMs),
+  ttlMs: ({ imdbId }) => (imdbId === null ? CONFIG.missCacheTtlMs : CONFIG.idCacheTtlMs),
 });
 
 export const caches = [imdbCache, kinopoiskCache, imdbIdCache];

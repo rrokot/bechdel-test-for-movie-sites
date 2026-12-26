@@ -2,13 +2,11 @@ import { send } from '../shared/messages.ts';
 import { createBadge } from './badge.ts';
 import { siteFor, type Site } from './sites.ts';
 
-// How long a page may take to render its heading before the badge floats in
-// the corner instead.
-const FLOAT_DELAY_MS = 2000;
+const HEADING_RENDER_TIMEOUT_MS = 2000;
 
 const showBadgeOnMoviePages = (site: Site) => {
   const badge = createBadge();
-  let currentRefKey: string | null = null;
+  let currentTitleRefKey: string | null = null;
   let hasBadgeContent = false;
   let floatTimer: ReturnType<typeof setTimeout> | undefined;
   let placeFrame = 0;
@@ -32,7 +30,7 @@ const showBadgeOnMoviePages = (site: Site) => {
     if (!hasBadgeContent) return;
     const heading = document.querySelector(site.headingSelector);
     if (!heading) {
-      if (!badge.host.isConnected) floatTimer ??= setTimeout(floatInCorner, FLOAT_DELAY_MS);
+      if (!badge.host.isConnected) floatTimer ??= setTimeout(floatInCorner, HEADING_RENDER_TIMEOUT_MS);
       return;
     }
     cancelFloatTimer();
@@ -40,23 +38,23 @@ const showBadgeOnMoviePages = (site: Site) => {
     if (badge.host.parentElement !== heading) heading.append(badge.host);
   };
 
-  const hide = () => {
+  const hideBadge = () => {
     hasBadgeContent = false;
     cancelFloatTimer();
     badge.host.remove();
   };
 
   const refreshForCurrentUrl = async () => {
-    const ref = site.identify(new URL(location.href), document);
-    const refKey = ref && JSON.stringify(ref);
-    if (refKey === currentRefKey) return;
-    currentRefKey = refKey;
-    hide();
-    if (!ref) return;
+    const titleRef = site.identify(new URL(location.href), document);
+    const titleRefKey = titleRef && JSON.stringify(titleRef);
+    if (titleRefKey === currentTitleRefKey) return;
+    currentTitleRefKey = titleRefKey;
+    hideBadge();
+    if (!titleRef) return;
 
     try {
-      const { imdbId, movie } = await send({ type: 'bechdel:find', ref });
-      if (currentRefKey !== refKey || !imdbId) return;
+      const { imdbId, movie } = await send({ type: 'bechdel:find', ref: titleRef });
+      if (currentTitleRefKey !== titleRefKey || !imdbId) return;
       badge.render(movie ? { kind: 'rated', movie } : { kind: 'unrated' });
       hasBadgeContent = true;
       placeNextToHeading();

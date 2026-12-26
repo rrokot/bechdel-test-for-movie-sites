@@ -57,7 +57,7 @@ export const readTitles = (ids: readonly string[], json: unknown) => {
   const failed = new Set<string>();
   for (const error of errors) {
     const path = error.path?.[0];
-    if (typeof path !== 'string' || !/^t\d+$/.test(path)) {
+    if (typeof path !== 'string' || !TITLE_ALIAS.test(path)) {
       throw new Error(`IMDb request failed: ${error.message ?? 'unknown error'}`);
     }
     failed.add(path);
@@ -118,7 +118,7 @@ export const toMetadata = (title: RawTitle | null): ImdbMetadata => ({
 // IMDb's image server resizes a picture on request: originals are up to
 // 3000 px wide, and the size goes into the file name.
 const ORIGINAL_SIZE_SUFFIX = /\._V1_(?=\.\w+$)/;
-const resizePoster = (url: string) => url.replace(ORIGINAL_SIZE_SUFFIX, `._V1_QL75_UX${CONFIG.posterWidthPx}_`);
+const resizePoster = (url: string) => url.replace(ORIGINAL_SIZE_SUFFIX, `._V1_QL75_UX${CONFIG.posterDownloadWidthPx}_`);
 
 export const toPreview = (title: RawTitle): ImdbPreview => {
   const runtimeSeconds = finiteOrNull(title.runtime?.seconds);

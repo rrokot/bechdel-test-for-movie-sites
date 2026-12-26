@@ -1,14 +1,13 @@
 import { fetchImdbPreview, type ImdbPreview } from '../../sources/imdb.ts';
 
-const previews = new Map<string, Promise<ImdbPreview | null>>();
+const previewsByImdbId = new Map<string, Promise<ImdbPreview | null>>();
 
-// Asks IMDb once per title and page visit; a failed request is retried on the
-// next hover.
 export const loadPreview = (imdbId: string) => {
-  const known = previews.get(imdbId);
-  if (known) return known;
+  const requested = previewsByImdbId.get(imdbId);
+  if (requested) return requested;
   const preview = fetchImdbPreview(imdbId);
-  previews.set(imdbId, preview);
-  preview.catch(() => previews.delete(imdbId));
+  previewsByImdbId.set(imdbId, preview);
+  // Forget a failure, so that the next hover tries again.
+  preview.catch(() => previewsByImdbId.delete(imdbId));
   return preview;
 };

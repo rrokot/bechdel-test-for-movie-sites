@@ -15,7 +15,7 @@ const toPatch = (imdbId: string, { rating, votes, genres }: ImdbRating): MoviePa
 
 export const loadImdb = async (imdbIds: readonly string[], update: Update) => {
   const cached = await imdbCache.getMany(imdbIds);
-  cached.forEach((data, imdbId) => update(imdbId, toPatch(imdbId, data)));
+  cached.forEach((imdbRating, imdbId) => update(imdbId, toPatch(imdbId, imdbRating)));
 
   const pending = imdbIds.filter((imdbId) => !cached.has(imdbId));
   if (!pending.length) return;
@@ -30,12 +30,12 @@ export const loadImdb = async (imdbIds: readonly string[], update: Update) => {
   }
 
   await Promise.all(pending.map(async (imdbId) => {
-    const data = ratings.get(imdbId);
-    if (!data) {
+    const imdbRating = ratings.get(imdbId);
+    if (!imdbRating) {
       update(imdbId, { imdb: { status: 'error', reason: 'title-error' } });
       return;
     }
-    update(imdbId, toPatch(imdbId, data));
-    await imdbCache.set(imdbId, data);
+    update(imdbId, toPatch(imdbId, imdbRating));
+    await imdbCache.set(imdbId, imdbRating);
   }));
 };

@@ -25,15 +25,19 @@ const parseYear = (text: string | null | undefined) => {
 
 const parseHtml = (text: string) => new DOMParser().parseFromString(text, 'text/html');
 
+const MAX_CHARS_BEFORE_ORIGINAL_NAME = 1200;
+const JSON_STRING_OR_NULL = '"(?:\\\\.|[^"\\\\])*"|null';
+const originalNameInApolloState = (personId: string) => new RegExp(
+  `"Person:${personId}"\\s*:\\s*\\{[^{}]{0,${MAX_CHARS_BEFORE_ORIGINAL_NAME}}?"originalName":(${JSON_STRING_OR_NULL})`,
+);
+
 // Film pages render person names in Russian; the original spelling only lives
 // in the embedded Apollo state, keyed by person id.
 const originalPersonName = (pageText: string, personId: string) => {
-  const match = pageText.match(new RegExp(
-    `"Person:${personId}"\\s*:\\s*\\{[^{}]{0,1200}?"originalName":("(?:\\\\.|[^"\\\\])*"|null)`,
-  ));
-  if (!match?.[1] || match[1] === 'null') return '';
+  const originalNameJson = pageText.match(originalNameInApolloState(personId))?.[1];
+  if (!originalNameJson || originalNameJson === 'null') return '';
   try {
-    return JSON.parse(match[1]) as string;
+    return JSON.parse(originalNameJson) as string;
   } catch {
     return '';
   }

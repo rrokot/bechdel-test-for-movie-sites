@@ -43,7 +43,7 @@ export type Update = (imdbId: string, patch: MoviePatch) => void;
 
 export const SOURCES: readonly Source[] = ['kinopoisk', 'imdb'];
 
-export const progress = (movies: Iterable<Movie>) => {
+export const countProgress = (movies: Iterable<Movie>) => {
   let total = 0;
   let pending = 0;
   let failed = 0;

@@ -15,7 +15,7 @@ export type FetchResponse =
 // catalog's own id, which Wikidata maps to an IMDb id.
 export type TitleRef =
   | { imdbId: string }
-  | { property: string; id: string; imdbHint?: string };
+  | { wikidataProperty: string; catalogId: string; imdbHint?: string };
 
 export type BechdelStatus = { movies: number; syncedAt: number | null; syncing: boolean };
 

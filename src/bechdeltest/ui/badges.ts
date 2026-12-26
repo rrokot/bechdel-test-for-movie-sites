@@ -7,6 +7,10 @@ const SELECTORS = {
   pageTitle: 'h1 > a[href*="imdb.com/title/"]',
 } as const;
 
+const IMDB_ID_IN_TITLE_URL = /\/title\/(tt\d+)/i;
+// "[0]" … "[3]"
+const SCORE_IN_ICON_ALT = /\[(\d)\]/;
+
 const LABELS: Record<Source, string> = { kinopoisk: 'KP', imdb: 'IMDb' };
 const SOURCE_NAMES: Record<Source, string> = { kinopoisk: 'Kinopoisk', imdb: 'IMDb' };
 
@@ -26,7 +30,7 @@ export const describeReason = (source: Source, reason: MissingReason | ErrorReas
   REASON_TEXTS[reason](SOURCE_NAMES[source])
 );
 
-const TIERS = [
+const RATING_TIERS = [
   { minimum: 8, name: 'excellent' },
   { minimum: 7, name: 'good' },
   { minimum: 6, name: 'average' },
@@ -37,17 +41,16 @@ const ratingFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, 
 const votesFormat = new Intl.NumberFormat('en-US');
 
 export const ratingTier = (rating: number) => (
-  TIERS.find(({ minimum }) => rating >= minimum)?.name ?? 'bad'
+  RATING_TIERS.find(({ minimum }) => rating >= minimum)?.name ?? 'bad'
 );
 
 export const extractImdbId = (href: string | null | undefined) => (
-  href?.match(/\/title\/(tt\d+)/i)?.[1] ?? null
+  href?.match(IMDB_ID_IN_TITLE_URL)?.[1] ?? null
 );
 
-// The score icon's alt text is "[0]" … "[3]".
 const bechdelScore = (row: Element) => {
-  const alt = row.querySelector(`${SELECTORS.imdbLink} img`)?.getAttribute('alt');
-  const score = alt?.match(/\[(\d)\]/)?.[1];
+  const iconAlt = row.querySelector(`${SELECTORS.imdbLink} img`)?.getAttribute('alt');
+  const score = iconAlt?.match(SCORE_IN_ICON_ALT)?.[1];
   return score === undefined ? null : Number(score);
 };
 
@@ -58,7 +61,7 @@ const createBadge = (source: Source) => {
   return badge;
 };
 
-const createView = (title: HTMLElement, row: HTMLElement | null): MovieView => {
+const mountView = (title: HTMLElement, row: HTMLElement | null): MovieView => {
   const badges = { kinopoisk: createBadge('kinopoisk'), imdb: createBadge('imdb') };
   const ratings = document.createElement('span');
   ratings.className = 'bte-ratings';
@@ -116,11 +119,10 @@ export const renderMovie = (movie: Movie) => {
   }
 };
 
-// Adds badges next to every movie on the page: list rows and the title of a
-// movie's own page. The same movie can appear more than once.
-export const collectMovies = (root: ParentNode) => {
+// Some lists repeat a movie, so it can have several views.
+export const mountBadges = (root: ParentNode) => {
   const movies = new Map<string, Movie>();
-  const add = (imdbId: string, view: MovieView, bechdel: number | null) => {
+  const addView = (imdbId: string, view: MovieView, bechdel: number | null) => {
     const movie = movies.get(imdbId) ?? {
       imdbId,
       bechdel,
@@ -136,11 +138,11 @@ export const collectMovies = (root: ParentNode) => {
   root.querySelectorAll<HTMLElement>(SELECTORS.row).forEach((row) => {
     const imdbId = extractImdbId(row.querySelector(SELECTORS.imdbLink)?.getAttribute('href'));
     const title = row.querySelector<HTMLElement>(SELECTORS.rowTitle);
-    if (imdbId && title) add(imdbId, createView(title, row), bechdelScore(row));
+    if (imdbId && title) addView(imdbId, mountView(title, row), bechdelScore(row));
   });
   root.querySelectorAll<HTMLElement>(SELECTORS.pageTitle).forEach((link) => {
     const imdbId = extractImdbId(link.getAttribute('href'));
-    if (imdbId) add(imdbId, createView(link, null), null);
+    if (imdbId) addView(imdbId, mountView(link, null), null);
   });
 
   movies.forEach(renderMovie);

@@ -12,9 +12,12 @@ export class HttpError extends Error {
 
 // Only explicit "not found" answers mean the data does not exist. Other 4xx
 // responses can be temporary authorization or rate-limit failures.
+const NOT_FOUND_STATUSES = [404, 410];
 export const isNotFound = (error: unknown) => (
-  error instanceof HttpError && (error.status === 404 || error.status === 410)
+  error instanceof HttpError && NOT_FOUND_STATUSES.includes(error.status)
 );
+
+const isSuccessStatus = (status: number) => status >= 200 && status < 300;
 
 type Transport = (request: FetchRequest) => Promise<FetchResponse>;
 
@@ -27,11 +30,11 @@ export const useTransport = (next: Transport) => {
 };
 
 export const request = async (url: string | URL, init: Partial<Omit<FetchRequest, 'url'>> = {}) => {
-  const message: FetchRequest = { url: String(url), method: 'GET', ...init };
-  const response = await transport(message);
+  const fetchRequest: FetchRequest = { url: String(url), method: 'GET', ...init };
+  const response = await transport(fetchRequest);
   if (!response.ok) throw new Error(response.message);
-  if (response.status < 200 || response.status >= 300) {
-    throw new HttpError(response.status, message.url);
+  if (!isSuccessStatus(response.status)) {
+    throw new HttpError(response.status, fetchRequest.url);
   }
   return { text: response.text, url: response.url };
 };

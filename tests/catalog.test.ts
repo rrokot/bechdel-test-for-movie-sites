@@ -5,6 +5,9 @@ import { createManifest } from '../src/manifest.ts';
 import { resolveImdbId } from '../src/sources/wikidata.ts';
 import { mockFetch } from './helpers.ts';
 
+const WEB_STORE_NAME_LIMIT = 75;
+const WEB_STORE_DESCRIPTION_LIMIT = 132;
+
 const identify = (href: string, html = '') => {
   const url = new URL(href);
   document.body.innerHTML = html;
@@ -15,18 +18,18 @@ describe('catalog sites', () => {
   it.each([
     ['https://www.imdb.com/title/tt0111161/', { imdbId: 'tt0111161' }],
     ['https://www.imdb.com/de/title/tt0111161/', { imdbId: 'tt0111161' }],
-    ['https://www.kinopoisk.ru/film/326/', { property: 'P2603', id: '326' }],
-    ['https://www.kinopoisk.ru/series/464963/', { property: 'P2603', id: '464963' }],
-    ['https://letterboxd.com/film/the-shawshank-redemption/', { property: 'P6127', id: 'the-shawshank-redemption' }],
-    ['https://www.themoviedb.org/movie/278-the-shawshank-redemption', { property: 'P4947', id: '278' }],
-    ['https://www.themoviedb.org/tv/1396-breaking-bad', { property: 'P4983', id: '1396' }],
-    ['https://app.trakt.tv/movies/the-shawshank-redemption-1994', { property: 'P8013', id: 'movies/the-shawshank-redemption-1994' }],
-    ['https://www.rottentomatoes.com/m/shawshank_redemption', { property: 'P1258', id: 'm/shawshank_redemption' }],
-    ['https://www.metacritic.com/movie/the-shawshank-redemption/', { property: 'P1712', id: 'movie/the-shawshank-redemption' }],
-    ['https://movie.douban.com/subject/1292052/', { property: 'P4529', id: '1292052' }],
-    ['https://www.filmaffinity.com/en/film161026.html', { property: 'P480', id: '161026' }],
-    ['https://www.allocine.fr/film/fichefilm_gen_cfilm=11736.html', { property: 'P1265', id: '11736' }],
-    ['https://www.filmweb.pl/film/Skazani+na+Shawshank-1994-1048', { property: 'P5032', id: '1048' }],
+    ['https://www.kinopoisk.ru/film/326/', { wikidataProperty: 'P2603', catalogId: '326' }],
+    ['https://www.kinopoisk.ru/series/464963/', { wikidataProperty: 'P2603', catalogId: '464963' }],
+    ['https://letterboxd.com/film/the-shawshank-redemption/', { wikidataProperty: 'P6127', catalogId: 'the-shawshank-redemption' }],
+    ['https://www.themoviedb.org/movie/278-the-shawshank-redemption', { wikidataProperty: 'P4947', catalogId: '278' }],
+    ['https://www.themoviedb.org/tv/1396-breaking-bad', { wikidataProperty: 'P4983', catalogId: '1396' }],
+    ['https://app.trakt.tv/movies/the-shawshank-redemption-1994', { wikidataProperty: 'P8013', catalogId: 'movies/the-shawshank-redemption-1994' }],
+    ['https://www.rottentomatoes.com/m/shawshank_redemption', { wikidataProperty: 'P1258', catalogId: 'm/shawshank_redemption' }],
+    ['https://www.metacritic.com/movie/the-shawshank-redemption/', { wikidataProperty: 'P1712', catalogId: 'movie/the-shawshank-redemption' }],
+    ['https://movie.douban.com/subject/1292052/', { wikidataProperty: 'P4529', catalogId: '1292052' }],
+    ['https://www.filmaffinity.com/en/film161026.html', { wikidataProperty: 'P480', catalogId: '161026' }],
+    ['https://www.allocine.fr/film/fichefilm_gen_cfilm=11736.html', { wikidataProperty: 'P1265', catalogId: '11736' }],
+    ['https://www.filmweb.pl/film/Skazani+na+Shawshank-1994-1048', { wikidataProperty: 'P5032', catalogId: '1048' }],
   ])('identifies the movie on %s', (href, expected) => {
     expect(identify(href)).toEqual(expected);
   });
@@ -44,7 +47,7 @@ describe('catalog sites', () => {
     expect(identify(
       'https://letterboxd.com/film/the-shawshank-redemption/',
       '<a href="http://www.imdb.com/title/tt0111161/maindetails">IMDb</a>',
-    )).toEqual({ property: 'P6127', id: 'the-shawshank-redemption', imdbHint: 'tt0111161' });
+    )).toEqual({ wikidataProperty: 'P6127', catalogId: 'the-shawshank-redemption', imdbHint: 'tt0111161' });
     expect(identify(
       'https://movie.douban.com/subject/1292052/',
       '<div id="info"><span class="pl">IMDb:</span> tt0111161<br></div>',
@@ -56,8 +59,8 @@ describe('catalog sites', () => {
     const catalogMatches = manifest.content_scripts?.find(({ js }) => js?.includes('catalog.js'))?.matches;
     expect(catalogMatches).toEqual(SITES.flatMap(({ hosts }) => hosts.map((host) => `https://${host}/*`)));
     expect(manifest.version).toBe('1.2.3');
-    expect(manifest.name.length).toBeLessThanOrEqual(75);
-    expect(manifest.description!.length).toBeLessThanOrEqual(132);
+    expect(manifest.name.length).toBeLessThanOrEqual(WEB_STORE_NAME_LIMIT);
+    expect(manifest.description!.length).toBeLessThanOrEqual(WEB_STORE_DESCRIPTION_LIMIT);
     expect(manifest.host_permissions).toContain('https://query.wikidata.org/*');
   });
 });

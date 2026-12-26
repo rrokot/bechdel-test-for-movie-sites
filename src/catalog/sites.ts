@@ -1,8 +1,9 @@
 import type { TitleRef } from '../shared/messages.ts';
+import { WIKIDATA_PROPERTIES } from '../sources/wikidata-properties.ts';
 
 // A movie catalog: where its movie pages live, how a page names its movie, and
-// the heading the badge goes next to. Catalog ids are Wikidata external-id
-// properties, so one Wikidata lookup covers every catalog.
+// the heading the badge goes next to. Wikidata knows the ids of every
+// catalog, so one lookup covers them all.
 export type Site = {
   name: string;
   hosts: readonly string[];
@@ -19,8 +20,8 @@ const byPath = (pattern: RegExp, toRef: (match: RegExpMatchArray) => TitleRef | 
   }
 );
 
-const wikidataRef = (property: string, id: string | undefined): TitleRef | null => (
-  id ? { property, id } : null
+const wikidataRef = (wikidataProperty: string, catalogId: string | undefined): TitleRef | null => (
+  catalogId ? { wikidataProperty, catalogId } : null
 );
 
 // Adds the IMDb id a page shows itself, used when Wikidata has no mapping.
@@ -49,47 +50,47 @@ export const SITES: readonly Site[] = [
     name: 'Kinopoisk',
     hosts: ['www.kinopoisk.ru'],
     headingSelector: 'h1[itemprop="name"]',
-    identify: byPath(/^\/(?:film|series)\/(\d+)\/?$/, ([, id]) => wikidataRef('P2603', id)),
+    identify: byPath(/^\/(?:film|series)\/(\d+)\/?$/, ([, id]) => wikidataRef(WIKIDATA_PROPERTIES.kinopoisk, id)),
   },
   {
     name: 'Letterboxd',
     hosts: ['letterboxd.com'],
     headingSelector: '.details h1',
-    identify: withImdbHint(byPath(/^\/film\/([^/]+)\/?$/, ([, id]) => wikidataRef('P6127', id)), imdbLinkHref),
+    identify: withImdbHint(byPath(/^\/film\/([^/]+)\/?$/, ([, id]) => wikidataRef(WIKIDATA_PROPERTIES.letterboxd, id)), imdbLinkHref),
   },
   {
     name: 'TMDB',
     hosts: ['www.themoviedb.org'],
     headingSelector: '.header .title h2',
     identify: byPath(/^\/(movie|tv)\/(\d+)(?:-[^/]*)?\/?$/, ([, kind, id]) => (
-      wikidataRef(kind === 'movie' ? 'P4947' : 'P4983', id)
+      wikidataRef(kind === 'movie' ? WIKIDATA_PROPERTIES.tmdbMovie : WIKIDATA_PROPERTIES.tmdbSeries, id)
     )),
   },
   {
     name: 'Trakt',
     hosts: ['trakt.tv', 'app.trakt.tv'],
     headingSelector: 'h1.trakt-responsive-title',
-    identify: byPath(/^\/(movies|shows)\/([^/]+)\/?$/, ([, kind, slug]) => wikidataRef('P8013', `${kind}/${slug}`)),
+    identify: byPath(/^\/(movies|shows)\/([^/]+)\/?$/, ([, kind, slug]) => wikidataRef(WIKIDATA_PROPERTIES.trakt, `${kind}/${slug}`)),
   },
   {
     name: 'Rotten Tomatoes',
     hosts: ['www.rottentomatoes.com'],
     // The visible title; h1#media-hero-label is only an accessible label.
     headingSelector: 'media-hero rt-text[slot="title"]',
-    identify: byPath(/^\/(m|tv)\/([^/]+)\/?$/, ([, kind, slug]) => wikidataRef('P1258', `${kind}/${slug}`)),
+    identify: byPath(/^\/(m|tv)\/([^/]+)\/?$/, ([, kind, slug]) => wikidataRef(WIKIDATA_PROPERTIES.rottenTomatoes, `${kind}/${slug}`)),
   },
   {
     name: 'Metacritic',
     hosts: ['www.metacritic.com'],
     headingSelector: '[data-testid="hero-title"] h1',
-    identify: byPath(/^\/(movie|tv)\/([^/]+)\/?$/, ([, kind, slug]) => wikidataRef('P1712', `${kind}/${slug}`)),
+    identify: byPath(/^\/(movie|tv)\/([^/]+)\/?$/, ([, kind, slug]) => wikidataRef(WIKIDATA_PROPERTIES.metacritic, `${kind}/${slug}`)),
   },
   {
     name: 'Douban',
     hosts: ['movie.douban.com'],
     headingSelector: '#content > h1',
     identify: withImdbHint(
-      byPath(/^\/subject\/(\d+)\/?$/, ([, id]) => wikidataRef('P4529', id)),
+      byPath(/^\/subject\/(\d+)\/?$/, ([, id]) => wikidataRef(WIKIDATA_PROPERTIES.douban, id)),
       (document) => document.querySelector('#info')?.textContent,
     ),
   },
@@ -97,19 +98,19 @@ export const SITES: readonly Site[] = [
     name: 'FilmAffinity',
     hosts: ['www.filmaffinity.com'],
     headingSelector: 'h1#main-title',
-    identify: byPath(/^\/[a-z]{2}\/film(\d+)\.html$/, ([, id]) => wikidataRef('P480', id)),
+    identify: byPath(/^\/[a-z]{2}\/film(\d+)\.html$/, ([, id]) => wikidataRef(WIKIDATA_PROPERTIES.filmAffinity, id)),
   },
   {
     name: 'AlloCiné',
     hosts: ['www.allocine.fr'],
     headingSelector: '.titlebar-page .titlebar-title',
-    identify: byPath(/^\/film\/fichefilm_gen_cfilm=(\d+)\.html$/, ([, id]) => wikidataRef('P1265', id)),
+    identify: byPath(/^\/film\/fichefilm_gen_cfilm=(\d+)\.html$/, ([, id]) => wikidataRef(WIKIDATA_PROPERTIES.allocine, id)),
   },
   {
     name: 'Filmweb',
     hosts: ['www.filmweb.pl'],
     headingSelector: 'h1.filmCoverSection__title',
-    identify: byPath(/^\/(?:film|serial)\/[^/]+-(\d+)$/, ([, id]) => wikidataRef('P5032', id)),
+    identify: byPath(/^\/(?:film|serial)\/[^/]+-(\d+)$/, ([, id]) => wikidataRef(WIKIDATA_PROPERTIES.filmweb, id)),
   },
 ];
 

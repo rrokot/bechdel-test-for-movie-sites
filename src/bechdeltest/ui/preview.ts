@@ -9,12 +9,11 @@ export const HOVER_DELAY_MS = 250;
 
 const PREVIEWED_TITLE_CLASS = 'bte-previewed';
 
-export const formatRuntime = (minutes: number) => (
-  [[Math.floor(minutes / 60), 'h'], [minutes % 60, 'min']]
-    .filter(([amount]) => amount)
-    .map(([amount, unit]) => `${amount} ${unit}`)
-    .join(' ')
-);
+export const formatRuntime = (totalMinutes: number) => {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return [hours && `${hours} h`, minutes && `${minutes} min`].filter(Boolean).join(' ');
+};
 
 const createPoster = (posterUrl: string | null) => (
   createElement('div', { className: 'bte-preview-poster' }, posterUrl
@@ -38,10 +37,10 @@ const createContent = ({ posterUrl }: ImdbPreview, paragraphs: HTMLElement[]) =>
 
 const createCardContent = (preview: ImdbPreview) => {
   const { title, year, runtimeMinutes } = preview;
-  const facts = [year, runtimeMinutes && formatRuntime(runtimeMinutes)].filter(Boolean).join(' · ');
+  const yearAndRuntime = [year, runtimeMinutes && formatRuntime(runtimeMinutes)].filter(Boolean).join(' · ');
   return createContent(preview, [
     createElement('p', { className: 'bte-preview-title', textContent: title }),
-    ...(facts ? [createElement('p', { className: 'bte-preview-facts', textContent: facts })] : []),
+    ...(yearAndRuntime ? [createElement('p', { className: 'bte-preview-facts', textContent: yearAndRuntime })] : []),
     ...createCredits(preview),
   ]);
 };
@@ -126,8 +125,8 @@ export const mountPagePreview = async (movies: Iterable<Movie>, loadPreview: Loa
     const heading = views.find(({ row }) => !row)?.title.closest('h1');
     if (!heading) continue;
     const section = createElement('div', { className: 'bte-page-preview', ariaBusy: 'true' });
-    const reviews = heading.parentElement?.querySelector(':scope > h2');
-    if (reviews) reviews.before(section);
+    const reviewsHeading = heading.parentElement?.querySelector(':scope > h2');
+    if (reviewsHeading) reviewsHeading.before(section);
     else heading.after(section);
     await fillPagePreview(section, imdbId, loadPreview);
   }

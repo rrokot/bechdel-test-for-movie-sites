@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { decodeEntities, parseListPage, parseSitemap } from '../src/sources/bechdeltest.ts';
+import { MINUTE_MS } from '../src/shared/config.ts';
 import { fixture, mockFetch, requestedUrls } from './helpers.ts';
 
 describe('bechdeltest parsing', () => {
@@ -41,14 +42,14 @@ const sitemap = (pages: Record<string, string>) => `<urlset>${
   Object.entries(pages).map(([path, lastmod]) => `<url><loc>https://bechdeltest.com${path}</loc><lastmod>${lastmod}</lastmod></url>`).join('')
 }</urlset>`;
 
-const row = (imdbId: string, score: number, title: string) => (
+const movieRow = (imdbId: string, score: number, title: string) => (
   `<div class="movie"><a href="https://www.imdb.com/title/${imdbId}/"><img src="/static/pass.png" alt="[${score}]"></a>
   <a id="movie-1" href="/view/1/${title}/">${title}</a></div>`
 );
 
 describe('bechdel database', () => {
   // The module keeps an in-memory index, so every test starts from a fresh copy.
-  const load = async (transport: ReturnType<typeof mockFetch>) => {
+  const loadDbModule = async (transport: ReturnType<typeof mockFetch>) => {
     vi.resetModules();
     (await import('../src/shared/http.ts')).useTransport(transport);
     return import('../src/background/bechdel-db.ts');
@@ -61,9 +62,9 @@ describe('bechdel database', () => {
   it('downloads the whole list on the first lookup', async () => {
     const transport = mockFetch((request, url) => {
       if (url.pathname === '/sitemap.xml') return { text: sitemap({ '/': '2026-10-15', '/page/1/': '2026-10-01' }) };
-      return { text: url.pathname === '/' ? row('tt1', 3, 'one') : row('tt2', 1, 'two') };
+      return { text: url.pathname === '/' ? movieRow('tt1', 3, 'one') : movieRow('tt2', 1, 'two') };
     });
-    const db = await load(transport);
+    const db = await loadDbModule(transport);
 
     await expect(db.findBechdelMovie('tt2')).resolves.toMatchObject({ score: 1, title: 'two' });
     await expect(db.findBechdelMovie('tt9')).resolves.toBeNull();
@@ -76,9 +77,9 @@ describe('bechdel database', () => {
     let score = 1;
     const transport = mockFetch((request, url) => {
       if (url.pathname === '/sitemap.xml') return { text: sitemap({ '/': '2026-10-15', '/page/1/': lastmod }) };
-      return { text: url.pathname === '/' ? row('tt1', 3, 'one') : row('tt2', score, 'two') };
+      return { text: url.pathname === '/' ? movieRow('tt1', 3, 'one') : movieRow('tt2', score, 'two') };
     });
-    const db = await load(transport);
+    const db = await loadDbModule(transport);
     await db.syncBechdelDb();
 
     lastmod = '2026-10-20';
@@ -95,15 +96,15 @@ describe('bechdel database', () => {
     let lastmod = '2026-10-01';
     const transport = mockFetch((request, url) => {
       if (url.pathname === '/sitemap.xml') return { text: sitemap({ '/page/1/': lastmod }) };
-      return failing ? 'network' : { text: row('tt2', 1, 'two') };
+      return failing ? 'network' : { text: movieRow('tt2', 1, 'two') };
     });
-    const db = await load(transport);
+    const db = await loadDbModule(transport);
     await db.syncBechdelDb();
     const firstSync = Date.now();
 
     failing = true;
     lastmod = '2026-10-20';
-    vi.setSystemTime(Date.now() + 60_000);
+    vi.setSystemTime(Date.now() + MINUTE_MS);
     await db.syncBechdelDb();
 
     await expect(db.findBechdelMovie('tt2')).resolves.toMatchObject({ score: 1 });
@@ -117,9 +118,9 @@ describe('bechdel database', () => {
 
   it('shares one sync between concurrent callers', async () => {
     const transport = mockFetch((request, url) => (
-      url.pathname === '/sitemap.xml' ? { text: sitemap({ '/': '2026-10-15' }) } : { text: row('tt1', 3, 'one') }
+      url.pathname === '/sitemap.xml' ? { text: sitemap({ '/': '2026-10-15' }) } : { text: movieRow('tt1', 3, 'one') }
     ));
-    const db = await load(transport);
+    const db = await loadDbModule(transport);
 
     await Promise.all([db.syncBechdelDb(), db.syncBechdelDb(), db.findBechdelMovie('tt1')]);
 
@@ -129,9 +130,9 @@ describe('bechdel database', () => {
   it('rewrites only changed pages and drops pages gone from the sitemap', async () => {
     let pages: Record<string, string> = { '/': '2026-10-15', '/page/1/': '2026-10-01' };
     const transport = mockFetch((request, url) => (
-      url.pathname === '/sitemap.xml' ? { text: sitemap(pages) } : { text: row('tt1', 3, 'one') }
+      url.pathname === '/sitemap.xml' ? { text: sitemap(pages) } : { text: movieRow('tt1', 3, 'one') }
     ));
-    const db = await load(transport);
+    const db = await loadDbModule(transport);
     await db.syncBechdelDb();
     const set = vi.mocked(chrome.storage.local.set);
 
@@ -146,19 +147,19 @@ describe('bechdel database', () => {
 
   it('survives a worker restart from storage alone', async () => {
     const transport = mockFetch((request, url) => (
-      url.pathname === '/sitemap.xml' ? { text: sitemap({ '/': '2026-10-15' }) } : { text: row('tt1', 2, 'one') }
+      url.pathname === '/sitemap.xml' ? { text: sitemap({ '/': '2026-10-15' }) } : { text: movieRow('tt1', 2, 'one') }
     ));
-    await (await load(transport)).syncBechdelDb();
+    await (await loadDbModule(transport)).syncBechdelDb();
     transport.mockClear();
 
-    const restarted = await load(transport);
+    const restarted = await loadDbModule(transport);
     await expect(restarted.findBechdelMovie('tt1')).resolves.toMatchObject({ score: 2 });
     expect(transport).not.toHaveBeenCalled();
   });
 
   it('removes data of retired storage versions only', async () => {
     await chrome.storage.local.set({ 'bechdel:db': {}, 'bechdel:v0:meta': {}, 'bechdel:v1:meta': {}, filters: {} });
-    const db = await load(mockFetch(() => 'network'));
+    const db = await loadDbModule(mockFetch(() => 'network'));
 
     await db.dropRetiredBechdelDb();
 

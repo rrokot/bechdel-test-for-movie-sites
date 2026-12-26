@@ -13,12 +13,12 @@ useTransport(fetchDirect);
 
 const resolveTitleRefToImdbId = async (ref: TitleRef) => {
   if ('imdbId' in ref) return ref.imdbId;
-  const key = imdbIdCacheKey(ref.property, ref.id);
-  const cached = (await imdbIdCache.getMany([key])).get(key);
+  const cacheKey = imdbIdCacheKey(ref.wikidataProperty, ref.catalogId);
+  const cached = (await imdbIdCache.getMany([cacheKey])).get(cacheKey);
   if (cached) return cached.imdbId ?? ref.imdbHint ?? null;
   try {
-    const imdbId = await resolveImdbId(ref.property, ref.id);
-    await imdbIdCache.set(key, { imdbId });
+    const imdbId = await resolveImdbId(ref.wikidataProperty, ref.catalogId);
+    await imdbIdCache.set(cacheKey, { imdbId });
     return imdbId ?? ref.imdbHint ?? null;
   } catch (error) {
     // The page's own IMDb link still identifies the movie when Wikidata is down.

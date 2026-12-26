@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Movie } from '../src/bechdeltest/model.ts';
-import { collectMovies, ratingTier, renderMovie } from '../src/bechdeltest/ui/badges.ts';
+import { mountBadges, ratingTier, renderMovie } from '../src/bechdeltest/ui/badges.ts';
 import {
   applyFilters,
   DEFAULT_FILTERS,
@@ -19,13 +19,13 @@ const visibleText = (list: Element) => (
     .map((element) => element.querySelector('a[id^="movie-"]')?.textContent ?? element.id)
 );
 
-describe('collectMovies', () => {
+describe('mountBadges', () => {
   beforeEach(() => {
     document.body.innerHTML = fixture('bechdeltest-list.html');
   });
 
   it('adds badges to every list row with an IMDb link and merges duplicates', () => {
-    const movies = collectMovies(document);
+    const movies = mountBadges(document);
 
     expect([...movies.keys()]).toEqual(['tt32141377', 'tt26657236', 'tt14181714']);
     expect([...movies.values()].map(({ bechdel }) => bechdel)).toEqual([2, 1, 3]);
@@ -39,7 +39,7 @@ describe('collectMovies', () => {
 
   it('adds badges to the title of a movie page', () => {
     document.body.innerHTML = fixture('bechdeltest-view.html');
-    const movies = collectMovies(document);
+    const movies = mountBadges(document);
 
     expect([...movies.keys()]).toEqual(['tt0844760']);
     expect(movies.get('tt0844760')?.views[0]?.row).toBeNull();
@@ -47,7 +47,7 @@ describe('collectMovies', () => {
   });
 
   it('renders every state of a badge', () => {
-    const movie = collectMovies(document).get('tt32141377')!;
+    const movie = mountBadges(document).get('tt32141377')!;
     const [kinopoisk, imdb] = [movie.views[0]!.badges.kinopoisk, movie.views[0]!.badges.imdb];
     expect(kinopoisk.dataset.state).toBe('loading');
 
@@ -98,7 +98,7 @@ describe('filters', () => {
   it('hides year headings and ads whose movies are all filtered out', () => {
     document.body.innerHTML = fixture('bechdeltest-list.html');
     const list = document.querySelector<HTMLElement>('.list')!;
-    const movies = collectMovies(document);
+    const movies = mountBadges(document);
 
     applyFilters(list, movies.values(), { ...DEFAULT_FILTERS, bechdelMin: 3 });
 
@@ -138,7 +138,7 @@ describe('mountPanel', () => {
 describe('pages without a .list wrapper', () => {
   it('filters rows that sit directly in <main>', () => {
     document.body.innerHTML = fixture('bechdeltest-top250.html');
-    const movies = collectMovies(document);
+    const movies = mountBadges(document);
     const list = findList(movies.values())!;
 
     expect(list.tagName).toBe('MAIN');

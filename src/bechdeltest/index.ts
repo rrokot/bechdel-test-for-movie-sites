@@ -1,8 +1,8 @@
 import { loadImdb } from './loaders/imdb.ts';
 import { loadKinopoisk } from './loaders/kinopoisk.ts';
 import { loadPreview } from './loaders/preview.ts';
-import { progress, type MoviePatch, type Source, type Update } from './model.ts';
-import { collectMovies, renderMovie } from './ui/badges.ts';
+import { countProgress, type MoviePatch, type Source, type Update } from './model.ts';
+import { mountBadges, renderMovie } from './ui/badges.ts';
 import { applyFilters, findList, loadFilters, onFiltersChanged, saveFilters, type Filters } from './ui/filters.ts';
 import { mountPanel } from './ui/panel.ts';
 import { mountListPreview, mountPagePreview } from './ui/preview.ts';
@@ -13,7 +13,7 @@ const unexpectedErrorPatch = (source: Source): MoviePatch => {
 };
 
 const main = async () => {
-  const movies = collectMovies(document);
+  const movies = mountBadges(document);
   if (!movies.size) return;
   mountListPreview(movies.values(), loadPreview);
   void mountPagePreview(movies.values(), loadPreview);
@@ -44,7 +44,7 @@ const main = async () => {
       if (!list || !panel) return;
       applyFilters(list, movies.values(), filters);
       panel.setGenres([...movies.values()].flatMap(({ genres }) => genres ?? []));
-      panel.setProgress(progress(movies.values()));
+      panel.setProgress(countProgress(movies.values()));
     });
   }
   scheduleRefresh();

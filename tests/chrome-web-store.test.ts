@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { publishChrome } from '../scripts/chrome-web-store.ts';
+import { publishToChromeWebStore } from '../scripts/chrome-web-store.ts';
 
 type Route = (url: string, init: RequestInit) => Response;
 
@@ -15,7 +15,7 @@ const mockStore = (routes: Route[]) => {
 };
 
 const json = (body: unknown, init: ResponseInit = {}) => new Response(JSON.stringify(body), init);
-const archive = new Uint8Array([80, 75]);
+const archive = new TextEncoder().encode('zip archive');
 
 beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -32,7 +32,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('publishChrome', () => {
+describe('publishToChromeWebStore', () => {
   beforeEach(() => {
     vi.stubEnv('CWS_PUBLISHER_ID', 'pub');
     vi.stubEnv('CWS_ITEM_ID', 'item');
@@ -47,7 +47,7 @@ describe('publishChrome', () => {
       () => json({ state: 'PENDING_REVIEW' }),
     ]);
 
-    await publishChrome(archive);
+    await publishToChromeWebStore(archive);
 
     const [upload, , , publish] = fetchMock.mock.calls;
     expect(upload?.[0]).toBe('https://chromewebstore.googleapis.com/upload/v2/publishers/pub/items/item:upload');
@@ -57,17 +57,17 @@ describe('publishChrome', () => {
 
   it('stops on a failed upload or a rejected submission', async () => {
     mockStore([() => json({ uploadState: 'FAILED' })]);
-    await expect(publishChrome(archive)).rejects.toThrow('ended as FAILED');
+    await expect(publishToChromeWebStore(archive)).rejects.toThrow('ended as FAILED');
 
     mockStore([() => json({ uploadState: 'SUCCEEDED' }), () => json({ state: 'REJECTED' })]);
-    await expect(publishChrome(archive)).rejects.toThrow('ended as REJECTED');
+    await expect(publishToChromeWebStore(archive)).rejects.toThrow('ended as REJECTED');
 
     mockStore([() => new Response('version must be higher', { status: 400 })]);
-    await expect(publishChrome(archive)).rejects.toThrow('HTTP 400 version must be higher');
+    await expect(publishToChromeWebStore(archive)).rejects.toThrow('HTTP 400 version must be higher');
   });
 
   it('requires its credentials', async () => {
     vi.stubEnv('CWS_ACCESS_TOKEN', '');
-    await expect(publishChrome(archive)).rejects.toThrow('CWS_ACCESS_TOKEN is not set');
+    await expect(publishToChromeWebStore(archive)).rejects.toThrow('CWS_ACCESS_TOKEN is not set');
   });
 });

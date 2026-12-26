@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readTitles, toMetadata, toPreview, toRating } from '../src/sources/imdb.ts';
-import { matchesFilm, matchesTitleAndYear, normalize } from '../src/sources/kinopoisk/match.ts';
+import { matchesFilm, matchesTitleAndYear, normalizeForComparison } from '../src/sources/kinopoisk/match.ts';
 import { parseFilmPage, parseSearchResults } from '../src/sources/kinopoisk/parse.ts';
 import { parseRatingXml } from '../src/sources/kinopoisk/rating.ts';
 import { readBindings, readKinopoiskIds } from '../src/sources/wikidata.ts';
@@ -92,7 +92,7 @@ describe('Kinopoisk parsing', () => {
 
 describe('Kinopoisk matching', () => {
   it('normalizes case, punctuation and diacritics', () => {
-    expect(normalize('  Amélie: Le Fabuleux—Destin! ')).toBe('amelie le fabuleux destin');
+    expect(normalizeForComparison('  Amélie: Le Fabuleux—Destin! ')).toBe('amelie le fabuleux destin');
   });
 
   it('matches title and year within the tolerance', () => {

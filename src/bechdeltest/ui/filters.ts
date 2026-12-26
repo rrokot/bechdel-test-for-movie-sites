@@ -19,23 +19,23 @@ const STORAGE_KEY = 'filters';
 // Each saved value names the tab that wrote it. Storage reports every write
 // back to the writer too, and late reports of a tab's own earlier writes must
 // not undo the changes it made since.
-type Stored = { filters: Partial<Filters>; writer: string };
+type StoredFilters = { filters: Partial<Filters>; writer: string };
 const THIS_TAB_WRITER = crypto.randomUUID();
 
 const withDefaults = (value: Partial<Filters> | undefined): Filters => ({ ...DEFAULT_FILTERS, ...value });
 
 export const loadFilters = async () => (
-  withDefaults(((await chrome.storage.sync.get(STORAGE_KEY))[STORAGE_KEY] as Stored | undefined)?.filters)
+  withDefaults(((await chrome.storage.sync.get(STORAGE_KEY))[STORAGE_KEY] as StoredFilters | undefined)?.filters)
 );
 
 export const saveFilters = (filters: Filters) => (
-  chrome.storage.sync.set({ [STORAGE_KEY]: { filters, writer: THIS_TAB_WRITER } satisfies Stored })
+  chrome.storage.sync.set({ [STORAGE_KEY]: { filters, writer: THIS_TAB_WRITER } satisfies StoredFilters })
 );
 
 // Keeps every open bechdeltest tab on the same filters.
 export const onFiltersChanged = (listener: (filters: Filters) => void) => {
   chrome.storage.onChanged.addListener((changes, area) => {
-    const stored = changes[STORAGE_KEY]?.newValue as Stored | undefined;
+    const stored = changes[STORAGE_KEY]?.newValue as StoredFilters | undefined;
     if (area === 'sync' && stored && stored.writer !== THIS_TAB_WRITER) listener(withDefaults(stored.filters));
   });
 };
@@ -51,7 +51,7 @@ const passesMinimum = (state: SourceState, minimum: number | null) => (
 );
 
 export const matchesFilters = (movie: Movie, filters: Filters) => (
-  (filters.bechdelMin === null || (movie.bechdel ?? -1) >= filters.bechdelMin)
+  (filters.bechdelMin === null || (movie.bechdel !== null && movie.bechdel >= filters.bechdelMin))
   && passesMinimum(movie.kinopoisk, filters.kinopoiskMin)
   && passesMinimum(movie.imdb, filters.imdbMin)
   && !movie.genres?.some((genre) => filters.excludedGenres.includes(genre))
@@ -69,21 +69,21 @@ export const findList = (movies: Iterable<Movie>) => {
 // The list is flat: each year heading is followed by its movies and ads.
 const updateYearGroups = (list: HTMLElement) => {
   let heading: HTMLElement | null = null;
-  let members: HTMLElement[] = [];
+  let groupElements: HTMLElement[] = [];
   const hideGroupIfNoVisibleMovies = () => {
     if (!heading) return;
-    const empty = !members.some((element) => element.matches('.movie') && !element.hidden);
+    const empty = !groupElements.some((element) => element.matches('.movie') && !element.hidden);
     heading.hidden = empty;
-    members.filter((element) => element.matches('.ad')).forEach((ad) => { ad.hidden = empty; });
+    groupElements.filter((element) => element.matches('.ad')).forEach((ad) => { ad.hidden = empty; });
   };
 
   for (const element of list.children as HTMLCollectionOf<HTMLElement>) {
     if (element.tagName === 'H2') {
       hideGroupIfNoVisibleMovies();
       heading = element;
-      members = [];
+      groupElements = [];
     } else if (heading) {
-      members.push(element);
+      groupElements.push(element);
     }
   }
   hideGroupIfNoVisibleMovies();

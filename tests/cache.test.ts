@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearCaches, countCacheEntries, createCache, pruneCaches } from '../src/shared/cache.ts';
 
-const DAY = 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 describe('cache', () => {
   beforeEach(() => vi.useFakeTimers({ now: new Date('2026-10-25T12:00:00Z') }));
@@ -10,7 +10,7 @@ describe('cache', () => {
   const cache = createCache<{ rating: number | null }>({
     name: 'test',
     version: 2,
-    ttl: ({ rating }) => (rating === null ? DAY : 7 * DAY),
+    ttlMs: ({ rating }) => (rating === null ? DAY_MS : 7 * DAY_MS),
   });
 
   it('returns stored entries until they expire', async () => {
@@ -21,7 +21,7 @@ describe('cache', () => {
       ['tt2', { rating: null }],
     ]));
 
-    vi.advanceTimersByTime(2 * DAY);
+    vi.advanceTimersByTime(2 * DAY_MS);
     expect([...(await cache.getMany(['tt1', 'tt2'])).keys()]).toEqual(['tt1']);
   });
 
@@ -30,7 +30,7 @@ describe('cache', () => {
     await cache.set('tt2', { rating: null });
     await chrome.storage.local.set({ 'cache:test:v1:tt1': { expiresAt: Infinity, data: {} }, filters: {} });
 
-    await pruneCaches([cache], Date.now() + 2 * DAY);
+    await pruneCaches([cache], Date.now() + 2 * DAY_MS);
 
     expect(Object.keys(await chrome.storage.local.get(null)).sort()).toEqual(['cache:test:v2:tt1', 'filters']);
   });

@@ -1,24 +1,21 @@
-import type { progress } from '../model.ts';
+import type { countProgress } from '../model.ts';
 import { createElement } from './dom.ts';
 import type { Filters } from './filters.ts';
 
-type Progress = ReturnType<typeof progress>;
+type Progress = ReturnType<typeof countProgress>;
 
 type NumericFilter = 'kinopoiskMin' | 'imdbMin' | 'bechdelMin';
 
-// In the order of the columns they sit above: the site's own Bechdel icon,
-// then the IMDb and KP rating pills.
-// Each column is named by a picture: the extension's Bechdel icon, then the
-// IMDb and Kinopoisk logos.
-const CONTROLS: { key: NumericFilter; name: string; logo: string; title: string; values: number[] }[] = [
-  { key: 'bechdelMin', name: 'Bechdel', logo: 'bechdel', title: 'Minimum Bechdel Test score', values: [1, 2, 3] },
-  { key: 'imdbMin', name: 'IMDb', logo: 'imdb', title: 'Minimum IMDb rating', values: [5, 6, 7, 8, 9] },
-  { key: 'kinopoiskMin', name: 'Kinopoisk', logo: 'kinopoisk', title: 'Minimum Kinopoisk rating', values: [5, 6, 7, 8, 9] },
+// In the order of the columns they sit above.
+const NUMERIC_FILTERS: { key: NumericFilter; name: string; logo: string; title: string; minimums: number[] }[] = [
+  { key: 'bechdelMin', name: 'Bechdel', logo: 'bechdel', title: 'Minimum Bechdel Test score', minimums: [1, 2, 3] },
+  { key: 'imdbMin', name: 'IMDb', logo: 'imdb', title: 'Minimum IMDb rating', minimums: [5, 6, 7, 8, 9] },
+  { key: 'kinopoiskMin', name: 'Kinopoisk', logo: 'kinopoisk', title: 'Minimum Kinopoisk rating', minimums: [5, 6, 7, 8, 9] },
 ];
 
-const createSelect = (values: number[]) => createElement('select', {}, [
+const createMinimumSelect = (minimums: number[]) => createElement('select', {}, [
   createElement('option', { value: '', textContent: '–' }),
-  ...values.map((value) => createElement('option', { value: String(value), textContent: `${value}+` })),
+  ...minimums.map((minimum) => createElement('option', { value: String(minimum), textContent: `${minimum}+` })),
 ]);
 
 export const mountPanel = (
@@ -34,8 +31,8 @@ export const mountPanel = (
     onChange(filters);
   };
 
-  const selects = new Map(CONTROLS.map(({ key, values }) => {
-    const select = createSelect(values);
+  const selects = new Map(NUMERIC_FILTERS.map(({ key, minimums }) => {
+    const select = createMinimumSelect(minimums);
     select.addEventListener('change', () => commit({ [key]: select.value ? Number(select.value) : null }));
     return [key, select];
   }));
@@ -45,7 +42,7 @@ export const mountPanel = (
   const genreOptions = createElement('div', { className: 'bte-genre-options' });
   const status = createElement('span', { className: 'bte-status', role: 'status', ariaLive: 'polite', hidden: true });
 
-  const [bechdelFilter, ...ratingFilters] = CONTROLS.map(({ key, name, logo, title }) => (
+  const [bechdelFilter, ...ratingFilters] = NUMERIC_FILTERS.map(({ key, name, logo, title }) => (
     createElement('label', { className: 'bte-filter', title }, [
       createElement('span', { className: `bte-filter-name bte-logo-${logo}`, role: 'img', ariaLabel: name }),
       selects.get(key)!,
@@ -99,8 +96,6 @@ export const mountPanel = (
     renderGenreState();
   };
 
-  // A ring fills up while ratings load; afterwards a warning icon remains only
-  // if some of them failed.
   const setProgress = ({ total, pending, failed }: Progress) => {
     const loaded = total - pending;
     if (pending) {

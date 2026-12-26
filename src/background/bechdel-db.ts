@@ -11,20 +11,23 @@ import { parseListPage, parseSitemap } from '../sources/bechdeltest.ts';
 //
 // Storage layout, versioned like the caches so a format change never needs a
 // migration: one small meta key plus one key per list page.
-const ROOT = 'bechdel:';
-const VERSION = `${ROOT}v1:`;
-const META_KEY = `${VERSION}meta`;
-const pageKey = (url: string) => `${VERSION}page:${url}`;
+const ANY_VERSION_PREFIX = 'bechdel:';
+const CURRENT_VERSION_PREFIX = `${ANY_VERSION_PREFIX}v1:`;
+const META_KEY = `${CURRENT_VERSION_PREFIX}meta`;
+const pageKey = (url: string) => `${CURRENT_VERSION_PREFIX}page:${url}`;
+
+// Differs from every date in the sitemap, so the page counts as changed.
+const RETRY_ON_NEXT_SYNC = '';
 
 type Meta = {
   syncedAt: number | null;
-  // List page URL → its sitemap date; '' forces a retry on the next sync.
+  // List page URL → its sitemap date.
   pages: Record<string, string>;
 };
 
 type BechdelDb = {
   meta: Meta;
-  pages: Map<string, BechdelMovie[]>;
+  moviesByPageUrl: Map<string, BechdelMovie[]>;
   moviesByImdbId: Map<string, BechdelMovie>;
 };
 
@@ -33,91 +36,89 @@ type BechdelDb = {
 const OVERDUE_AFTER_MS = CONFIG.bechdelSyncIntervalMs * 1.5;
 
 // Read from storage once per worker lifetime and replaced after every sync.
-let db: Promise<BechdelDb> | null = null;
-let syncing: Promise<void> | null = null;
+let loadedDb: Promise<BechdelDb> | null = null;
+let syncInProgress: Promise<void> | null = null;
 
-const buildDb = (meta: Meta, pages: Map<string, BechdelMovie[]>): BechdelDb => ({
+const buildDb = (meta: Meta, moviesByPageUrl: Map<string, BechdelMovie[]>): BechdelDb => ({
   meta,
-  pages,
-  moviesByImdbId: new Map([...pages.values()].flatMap((movies) => movies.map((movie) => [movie.imdbId, movie]))),
+  moviesByPageUrl,
+  moviesByImdbId: new Map([...moviesByPageUrl.values()].flatMap((movies) => movies.map((movie) => [movie.imdbId, movie]))),
 });
 
-const readStorage = async () => {
+const readDbFromStorage = async () => {
   const meta = ((await chrome.storage.local.get(META_KEY))[META_KEY] as Meta | undefined)
     ?? { syncedAt: null, pages: {} };
   const urls = Object.keys(meta.pages);
   const stored = urls.length ? await chrome.storage.local.get(urls.map(pageKey)) : {};
-  const pages = new Map(urls.flatMap((url) => {
+  const moviesByPageUrl = new Map(urls.flatMap((url) => {
     const movies = stored[pageKey(url)] as BechdelMovie[] | undefined;
     return movies ? [[url, movies] as const] : [];
   }));
-  return buildDb(meta, pages);
+  return buildDb(meta, moviesByPageUrl);
 };
 
 const loadDb = () => {
-  db ??= readStorage();
-  return db;
+  loadedDb ??= readDbFromStorage();
+  return loadedDb;
 };
 
-const runSync = async () => {
+const downloadChangedPages = async () => {
   const listPages = parseSitemap((await request(URLS.bechdeltestSitemap)).text);
   if (!listPages.length) throw new Error('The bechdeltest.com sitemap lists no movie pages');
 
   const previous = await loadDb();
-  const pages = new Map<string, BechdelMovie[]>();
-  const changed: Record<string, BechdelMovie[]> = {};
+  const moviesByPageUrl = new Map<string, BechdelMovie[]>();
+  const changedEntries: Record<string, BechdelMovie[]> = {};
   const meta: Meta = { syncedAt: previous.meta.syncedAt, pages: {} };
-  let failed = 0;
+  let failedPages = 0;
 
   await runPool(listPages, CONFIG.bechdelSyncConcurrency, async ({ url, lastmod }) => {
-    const known = previous.pages.get(url);
-    if (known && previous.meta.pages[url] === lastmod) {
-      pages.set(url, known);
+    const previousMovies = previous.moviesByPageUrl.get(url);
+    if (previousMovies && previous.meta.pages[url] === lastmod) {
+      moviesByPageUrl.set(url, previousMovies);
       meta.pages[url] = lastmod;
       return;
     }
     try {
       const movies = parseListPage((await request(url)).text);
-      pages.set(url, movies);
-      changed[pageKey(url)] = movies;
+      moviesByPageUrl.set(url, movies);
+      changedEntries[pageKey(url)] = movies;
       meta.pages[url] = lastmod;
     } catch (error) {
-      failed += 1;
+      failedPages += 1;
       console.warn('[Bechdel] Could not sync', url, error);
-      // Keep the old movies, but without a date so the next sync retries.
-      if (known) {
-        pages.set(url, known);
-        meta.pages[url] = '';
+      if (previousMovies) {
+        moviesByPageUrl.set(url, previousMovies);
+        meta.pages[url] = RETRY_ON_NEXT_SYNC;
       }
     }
   });
 
-  if (!failed) meta.syncedAt = Date.now();
-  const dropped = [...previous.pages.keys()].filter((url) => !pages.has(url)).map(pageKey);
-  await chrome.storage.local.set({ ...changed, [META_KEY]: meta });
-  if (dropped.length) await chrome.storage.local.remove(dropped);
-  db = Promise.resolve(buildDb(meta, pages));
+  if (!failedPages) meta.syncedAt = Date.now();
+  const droppedKeys = [...previous.moviesByPageUrl.keys()].filter((url) => !moviesByPageUrl.has(url)).map(pageKey);
+  await chrome.storage.local.set({ ...changedEntries, [META_KEY]: meta });
+  if (droppedKeys.length) await chrome.storage.local.remove(droppedKeys);
+  loadedDb = Promise.resolve(buildDb(meta, moviesByPageUrl));
 };
 
 export const syncBechdelDb = () => {
-  syncing ??= runSync().finally(() => {
-    syncing = null;
+  syncInProgress ??= downloadChangedPages().finally(() => {
+    syncInProgress = null;
   });
-  return syncing;
+  return syncInProgress;
 };
 
-// Removes the data of previous storage versions.
 export const dropRetiredBechdelDb = async () => {
-  const retired = (await chrome.storage.local.getKeys())
-    .filter((key) => key.startsWith(ROOT) && !key.startsWith(VERSION));
-  if (retired.length) await chrome.storage.local.remove(retired);
+  const retiredKeys = (await chrome.storage.local.getKeys())
+    .filter((key) => key.startsWith(ANY_VERSION_PREFIX) && !key.startsWith(CURRENT_VERSION_PREFIX));
+  if (retiredKeys.length) await chrome.storage.local.remove(retiredKeys);
 };
 
 // The first lookup waits for a full download; later ones answer from the
 // current copy and refresh it in the background when it is overdue.
 const ensureFresh = async () => {
-  const { meta, pages } = await loadDb();
-  if (!pages.size) {
+  const { meta, moviesByPageUrl } = await loadDb();
+  if (!moviesByPageUrl.size) {
     await syncBechdelDb();
   } else if (meta.syncedAt === null || Date.now() - meta.syncedAt > OVERDUE_AFTER_MS) {
     syncBechdelDb().catch((error: unknown) => console.warn('[Bechdel] Sync failed', error));
@@ -131,5 +132,5 @@ export const findBechdelMovie = async (imdbId: string) => {
 
 export const bechdelStatus = async (): Promise<BechdelStatus> => {
   const { meta, moviesByImdbId } = await loadDb();
-  return { movies: moviesByImdbId.size, syncedAt: meta.syncedAt, syncing: syncing !== null };
+  return { movies: moviesByImdbId.size, syncedAt: meta.syncedAt, syncing: syncInProgress !== null };
 };

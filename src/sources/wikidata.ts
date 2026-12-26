@@ -1,12 +1,11 @@
 import { URLS } from '../shared/config.ts';
 import { parseJson, request } from '../shared/http.ts';
+import { WIKIDATA_PROPERTIES } from './wikidata-properties.ts';
 
 type Binding = Record<string, { value?: string } | undefined>;
 type SparqlResponse = { results?: { bindings?: Binding[] } };
 
-const IMDB_ID_PROPERTY = 'P345';
-const KINOPOISK_ID_PROPERTY = 'P2603';
-const WIKIDATA_PROPERTY = /^P\d+$/;
+const PROPERTY_FORMAT = /^P\d+$/;
 
 export const readBindings = (json: unknown) => (json as SparqlResponse)?.results?.bindings ?? [];
 
@@ -35,16 +34,18 @@ export const readKinopoiskIds = (bindings: Binding[]) => {
 export const fetchKinopoiskIds = async (imdbIds: readonly string[]) => readKinopoiskIds(await querySparql(`
   SELECT ?imdb ?kinopoisk WHERE {
     VALUES ?imdb { ${imdbIds.map(sparqlString).join(' ')} }
-    ?item wdt:${IMDB_ID_PROPERTY} ?imdb; wdt:${KINOPOISK_ID_PROPERTY} ?kinopoisk.
+    ?item wdt:${WIKIDATA_PROPERTIES.imdb} ?imdb; wdt:${WIKIDATA_PROPERTIES.kinopoisk} ?kinopoisk.
   }
 `));
 
-// Maps a catalog's own id (a Wikidata external-id property) to an IMDb id.
+// Wikidata keeps IMDb ids of people (nm…) and companies (co…) as well.
+const isImdbTitleId = (imdbId: string | undefined) => imdbId?.startsWith('tt');
+
 // Resolves to null when Wikidata has no single answer.
-export const resolveImdbId = async (catalogProperty: string, catalogId: string) => {
-  if (!WIKIDATA_PROPERTY.test(catalogProperty)) throw new Error(`Invalid Wikidata property: ${catalogProperty}`);
+export const resolveImdbId = async (wikidataProperty: string, catalogId: string) => {
+  if (!PROPERTY_FORMAT.test(wikidataProperty)) throw new Error(`Invalid Wikidata property: ${wikidataProperty}`);
   const imdbIds = new Set((await querySparql(`
-    SELECT ?imdb WHERE { ?item wdt:${catalogProperty} ${sparqlString(catalogId)}; wdt:${IMDB_ID_PROPERTY} ?imdb. }
-  `)).map(({ imdb }) => imdb?.value).filter((value) => value?.startsWith('tt')));
+    SELECT ?imdb WHERE { ?item wdt:${wikidataProperty} ${sparqlString(catalogId)}; wdt:${WIKIDATA_PROPERTIES.imdb} ?imdb. }
+  `)).map(({ imdb }) => imdb?.value).filter(isImdbTitleId));
   return imdbIds.size === 1 ? [...imdbIds][0]! : null;
 };

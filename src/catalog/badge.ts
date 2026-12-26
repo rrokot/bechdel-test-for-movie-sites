@@ -1,7 +1,9 @@
-import { SCORE_DESCRIPTIONS, type BechdelMovie } from '../shared/bechdel.ts';
+import { PASSING_SCORE, SCORE_DESCRIPTIONS, type BechdelMovie } from '../shared/bechdel.ts';
 import { LINKS, URLS } from '../shared/config.ts';
 
 export type BadgeContent = { kind: 'rated'; movie: BechdelMovie } | { kind: 'unrated' };
+
+const MAX_Z_INDEX = 2147483647;
 
 // The badge lives in a closed shadow root: catalog styles cannot reach it and
 // its styles cannot leak into the catalog.
@@ -14,7 +16,7 @@ const STYLES = `
   }
   :host([data-floating]) {
     position: fixed;
-    z-index: 2147483647;
+    z-index: ${MAX_Z_INDEX};
     right: 16px;
     bottom: 16px;
     margin: 0;
@@ -59,7 +61,7 @@ export const describeBadge = (content: BadgeContent) => {
   const { score, dubious, path, title } = content.movie;
   return {
     score: String(score),
-    text: `${score === 3 ? '✓' : '✗'} Bechdel ${score}/3${dubious ? '?' : ''}`,
+    text: `${score === PASSING_SCORE ? '✓' : '✗'} Bechdel ${score}/${PASSING_SCORE}${dubious ? '?' : ''}`,
     title: `${title}: ${SCORE_DESCRIPTIONS[score]}${dubious ? ' (disputed)' : ''}`,
     href: new URL(path, URLS.bechdeltest).href,
   };

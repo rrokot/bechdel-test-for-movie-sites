@@ -5,8 +5,9 @@ import { join, relative } from 'node:path';
 import { createManifest } from './src/manifest.ts';
 
 const OUT_DIR = 'dist';
-const watch = process.argv.includes('--watch');
-const zip = process.argv.includes('--zip');
+const MAX_COMPRESSION_LEVEL = 9;
+const shouldWatch = process.argv.includes('--watch');
+const shouldZip = process.argv.includes('--zip');
 
 // package.json is the only place the version is maintained.
 const { version } = JSON.parse(await readFile('package.json', 'utf8')) as { version: string };
@@ -25,7 +26,7 @@ const zipDist = async () => {
     files[relative(OUT_DIR, path).replaceAll('\\', '/')] = await readFile(path);
   }
   const name = `bechdel-test-for-movie-sites-${version}.zip`;
-  await writeFile(name, zipSync(files, { level: 9 }));
+  await writeFile(name, zipSync(files, { level: MAX_COMPRESSION_LEVEL }));
   console.log(`Packed ${Object.keys(files).length} files into ${name}`);
 };
 
@@ -42,19 +43,19 @@ const options: BuildOptions = {
   loader: { '.svg': 'dataurl', '.png': 'dataurl' },
   format: 'iife',
   target: 'chrome130',
-  minify: !watch,
-  sourcemap: watch ? 'inline' : false,
+  minify: !shouldWatch,
+  sourcemap: shouldWatch ? 'inline' : false,
   logLevel: 'info',
 };
 
 await rm(OUT_DIR, { recursive: true, force: true });
 await writeStatic();
-const ctx = await context(options);
+const buildContext = await context(options);
 
-if (watch) {
-  await ctx.watch();
+if (shouldWatch) {
+  await buildContext.watch();
 } else {
-  await ctx.rebuild();
-  await ctx.dispose();
-  if (zip) await zipDist();
+  await buildContext.rebuild();
+  await buildContext.dispose();
+  if (shouldZip) await zipDist();
 }

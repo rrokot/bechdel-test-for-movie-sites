@@ -7,9 +7,9 @@ export const parseRatingXml = (xmlText: string): KinopoiskRating => {
   const xml = new DOMParser().parseFromString(xmlText, 'application/xml');
   if (xml.getElementsByTagName('parsererror').length) throw new Error('Kinopoisk returned invalid XML');
 
-  const node = xml.getElementsByTagName('kp_rating')[0];
-  const rating = Number.parseFloat(node?.textContent ?? '');
-  const votes = Number.parseInt(node?.getAttribute('num_vote') ?? '', 10);
+  const ratingElement = xml.getElementsByTagName('kp_rating')[0];
+  const rating = Number.parseFloat(ratingElement?.textContent ?? '');
+  const votes = Number.parseInt(ratingElement?.getAttribute('num_vote') ?? '', 10);
   return {
     // Kinopoisk reports 0 for titles nobody has rated yet; real ratings start at 1.
     rating: Number.isFinite(rating) && rating > 0 ? rating : null,

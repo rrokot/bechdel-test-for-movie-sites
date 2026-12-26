@@ -2,7 +2,7 @@
 //
 //   node scripts/publish.ts <package.zip>
 import { readFile } from 'node:fs/promises';
-import { publishChrome } from './chrome-web-store.ts';
+import { publishToChromeWebStore } from './chrome-web-store.ts';
 
 const [archivePath] = process.argv.slice(2);
 if (!archivePath) {
@@ -10,4 +10,4 @@ if (!archivePath) {
   process.exit(2);
 }
 
-await publishChrome(await readFile(archivePath));
+await publishToChromeWebStore(await readFile(archivePath));

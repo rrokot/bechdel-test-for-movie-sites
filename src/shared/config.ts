@@ -14,7 +14,7 @@ export const CONFIG = {
   kinopoiskYearTolerance: 1,
   genreLimit: 3,
   // Twice the width it is shown at, for high-density screens.
-  posterWidthPx: 280,
+  posterDownloadWidthPx: 280,
 } as const;
 
 // Everything the extension fetches. Its hosts become the manifest's
@@ -29,8 +29,7 @@ export const URLS = {
   kinopoiskFilm: 'https://www.kinopoisk.ru/film',
 } as const;
 
-// Match patterns of the pages the bechdeltest content script runs on.
-export const BECHDELTEST_PAGES = ['https://bechdeltest.com/*', 'https://www.bechdeltest.com/*'];
+export const BECHDELTEST_MATCH_PATTERNS = ['https://bechdeltest.com/*', 'https://www.bechdeltest.com/*'];
 
 export const LINKS = {
   bechdeltestAdd: 'https://bechdeltest.com/add/',

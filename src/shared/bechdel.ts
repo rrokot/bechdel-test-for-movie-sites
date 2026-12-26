@@ -1,5 +1,7 @@
 export type BechdelScore = 0 | 1 | 2 | 3;
 
+export const PASSING_SCORE: BechdelScore = 3;
+
 export type BechdelMovie = {
   imdbId: string;
   score: BechdelScore;

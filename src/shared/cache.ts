@@ -1,4 +1,4 @@
-const ROOT = 'cache:';
+const CACHE_KEY_PREFIX = 'cache:';
 
 type Entry<T> = { expiresAt: number; data: T };
 
@@ -10,27 +10,27 @@ export type Cache<T> = {
 
 // The version is part of the key: bumping it orphans old entries, which the
 // next prune removes, so stored data never needs migrating.
-export const createCache = <T>({ name, version, ttl }: {
+export const createCache = <T>({ name, version, ttlMs }: {
   name: string;
   version: number;
-  ttl: (data: T) => number;
+  ttlMs: (data: T) => number;
 }): Cache<T> => {
-  const prefix = `${ROOT}${name}:v${version}:`;
+  const prefix = `${CACHE_KEY_PREFIX}${name}:v${version}:`;
   return {
     prefix,
     async getMany(ids) {
       if (!ids.length) return new Map();
       const stored = await chrome.storage.local.get(ids.map((id) => prefix + id));
       const now = Date.now();
-      const result = new Map<string, T>();
+      const freshEntries = new Map<string, T>();
       for (const id of ids) {
         const entry = stored[prefix + id] as Entry<T> | undefined;
-        if (entry && entry.expiresAt > now) result.set(id, entry.data);
+        if (entry && entry.expiresAt > now) freshEntries.set(id, entry.data);
       }
-      return result;
+      return freshEntries;
     },
     async set(id, data) {
-      const entry: Entry<T> = { expiresAt: Date.now() + ttl(data), data };
+      const entry: Entry<T> = { expiresAt: Date.now() + ttlMs(data), data };
       await chrome.storage.local.set({ [prefix + id]: entry });
     },
   };
@@ -38,7 +38,7 @@ export const createCache = <T>({ name, version, ttl }: {
 
 // Lists keys without reading values: storage also holds the 1.3 MB Bechdel
 // database, which cache maintenance must not load.
-const cacheKeys = async () => (await chrome.storage.local.getKeys()).filter((key) => key.startsWith(ROOT));
+const cacheKeys = async () => (await chrome.storage.local.getKeys()).filter((key) => key.startsWith(CACHE_KEY_PREFIX));
 
 export const pruneCaches = async (active: readonly Cache<unknown>[], now = Date.now()) => {
   const keys = await cacheKeys();

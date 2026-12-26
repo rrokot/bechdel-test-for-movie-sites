@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { collectMovies } from '../src/bechdeltest/ui/badges.ts';
+import { mountBadges } from '../src/bechdeltest/ui/badges.ts';
 import { formatRuntime, HOVER_DELAY_MS, mountListPreview, mountPagePreview } from '../src/bechdeltest/ui/preview.ts';
 import type { ImdbPreview } from '../src/sources/imdb.ts';
 import { fixture } from './helpers.ts';
@@ -35,7 +35,7 @@ describe('mountListPreview', () => {
 
   it('opens for a hovered title and closes when the pointer leaves', async () => {
     const loadPreview = vi.fn(async () => bluff);
-    mountListPreview(collectMovies(document).values(), loadPreview);
+    mountListPreview(mountBadges(document).values(), loadPreview);
     const title = titleLink('#movie-12333');
 
     title.dispatchEvent(pointer('pointerenter'));
@@ -56,7 +56,7 @@ describe('mountListPreview', () => {
 
   it('ignores touches and titles the pointer only passes', async () => {
     const loadPreview = vi.fn(async () => bluff);
-    mountListPreview(collectMovies(document).values(), loadPreview);
+    mountListPreview(mountBadges(document).values(), loadPreview);
     const title = titleLink('#movie-12333');
 
     title.dispatchEvent(pointer('pointerenter', 'touch'));
@@ -70,7 +70,7 @@ describe('mountListPreview', () => {
 
   it('does not open for a title the pointer left while it was loading', async () => {
     const slow = Promise.withResolvers<ImdbPreview>();
-    mountListPreview(collectMovies(document).values(), () => slow.promise);
+    mountListPreview(mountBadges(document).values(), () => slow.promise);
     const title = titleLink('#movie-12333');
 
     title.dispatchEvent(pointer('pointerenter'));
@@ -84,7 +84,7 @@ describe('mountListPreview', () => {
 
   it('stays closed when the preview fails to load', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    mountListPreview(collectMovies(document).values(), () => Promise.reject(new Error('offline')));
+    mountListPreview(mountBadges(document).values(), () => Promise.reject(new Error('offline')));
 
     titleLink('#movie-12333').dispatchEvent(pointer('pointerenter'));
     await waitForHoverDelay();
@@ -99,7 +99,7 @@ describe('mountPagePreview', () => {
   const pageWithReviews = () => {
     document.body.innerHTML = fixture('bechdeltest-view.html');
     document.querySelector('main')!.insertAdjacentHTML('beforeend', '<p>This movie passed 1 of 3 tests.</p><h2>Reviews</h2>');
-    return collectMovies(document).values();
+    return mountBadges(document).values();
   };
   const section = () => document.querySelector<HTMLElement>('.bte-page-preview');
 
@@ -127,7 +127,7 @@ describe('mountPagePreview', () => {
 
   it('does not appear on lists', async () => {
     document.body.innerHTML = fixture('bechdeltest-list.html');
-    await mountPagePreview(collectMovies(document).values(), async () => bluff);
+    await mountPagePreview(mountBadges(document).values(), async () => bluff);
     expect(section()).toBeNull();
   });
 });

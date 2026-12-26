@@ -30,51 +30,51 @@ export const loadKinopoisk = async (imdbIds: readonly string[], update: Update) 
   const pending = imdbIds.filter((imdbId) => !cached.has(imdbId));
   if (!pending.length) return;
 
-  const resolve = async (imdbId: string, entry: KinopoiskEntry) => {
+  const showAndCache = async (imdbId: string, entry: KinopoiskEntry) => {
     update(imdbId, { kinopoisk: toState(entry) });
     await kinopoiskCache.set(imdbId, entry);
   };
-  const fail = (imdbId: string, reason: ErrorReason, error: unknown) => {
+  const showError = (imdbId: string, reason: ErrorReason, error: unknown) => {
     console.warn('[Bechdel ratings]', imdbId, error);
     update(imdbId, { kinopoisk: { status: 'error', reason } });
   };
 
   const loadRating = async (imdbId: string, kinopoiskId: string) => {
     try {
-      await resolve(imdbId, { kinopoiskId, ...await fetchKinopoiskRating(kinopoiskId) });
+      await showAndCache(imdbId, { kinopoiskId, ...await fetchKinopoiskRating(kinopoiskId) });
     } catch (error) {
-      if (isNotFound(error)) await resolve(imdbId, { kinopoiskId, rating: null, votes: null });
-      else fail(imdbId, 'source-unreachable', error);
+      if (isNotFound(error)) await showAndCache(imdbId, { kinopoiskId, rating: null, votes: null });
+      else showError(imdbId, 'source-unreachable', error);
     }
   };
 
-  const searchAndLoad = async (imdbId: string, movie: ImdbMetadata | undefined) => {
+  const searchAndLoadRating = async (imdbId: string, movie: ImdbMetadata | undefined) => {
     if (!movie) {
-      fail(imdbId, 'search-metadata-missing', null);
+      showError(imdbId, 'search-metadata-missing', null);
       return;
     }
     let kinopoiskId: string | null;
     try {
       kinopoiskId = await searchKinopoiskId(movie);
     } catch (error) {
-      fail(imdbId, 'search-unavailable', error);
+      showError(imdbId, 'search-unavailable', error);
       return;
     }
     if (kinopoiskId) await loadRating(imdbId, kinopoiskId);
-    else await resolve(imdbId, NO_MATCH);
+    else await showAndCache(imdbId, NO_MATCH);
   };
 
-  const searchUnknown = async (unknown: readonly string[]) => {
-    if (!unknown.length) return;
+  const searchUnmapped = async (unmappedIds: readonly string[]) => {
+    if (!unmappedIds.length) return;
     let metadata: Map<string, ImdbMetadata>;
     try {
-      metadata = await fetchImdbMetadata(unknown);
+      metadata = await fetchImdbMetadata(unmappedIds);
     } catch (error) {
-      unknown.forEach((imdbId) => fail(imdbId, 'search-metadata-unreachable', error));
+      unmappedIds.forEach((imdbId) => showError(imdbId, 'search-metadata-unreachable', error));
       return;
     }
-    await runPool(unknown, CONFIG.kinopoiskSearchConcurrency, (imdbId) => (
-      searchAndLoad(imdbId, metadata.get(imdbId))
+    await runPool(unmappedIds, CONFIG.kinopoiskSearchConcurrency, (imdbId) => (
+      searchAndLoadRating(imdbId, metadata.get(imdbId))
     ));
   };
 
@@ -82,7 +82,7 @@ export const loadKinopoisk = async (imdbIds: readonly string[], update: Update) 
   try {
     kinopoiskIds = await fetchKinopoiskIds(pending);
   } catch (error) {
-    pending.forEach((imdbId) => fail(imdbId, 'wikidata-unreachable', error));
+    pending.forEach((imdbId) => showError(imdbId, 'wikidata-unreachable', error));
     return;
   }
 
@@ -90,6 +90,6 @@ export const loadKinopoisk = async (imdbIds: readonly string[], update: Update) 
     runPool([...kinopoiskIds], CONFIG.kinopoiskConcurrency, ([imdbId, kinopoiskId]) => (
       loadRating(imdbId, kinopoiskId)
     )),
-    searchUnknown(pending.filter((imdbId) => !kinopoiskIds.has(imdbId))),
+    searchUnmapped(pending.filter((imdbId) => !kinopoiskIds.has(imdbId))),
   ]);
 };

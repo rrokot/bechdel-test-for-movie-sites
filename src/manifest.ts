@@ -1,8 +1,8 @@
 import { SITES } from './catalog/sites.ts';
-import { BECHDELTEST_PAGES, FETCH_HOSTS } from './shared/config.ts';
+import { BECHDELTEST_MATCH_PATTERNS, FETCH_HOSTS } from './shared/config.ts';
 
 const NAME = 'Bechdel Test for Movie Sites';
-const pattern = (host: string) => `https://${host}/*`;
+const matchPattern = (host: string) => `https://${host}/*`;
 
 export const createManifest = (version: string): chrome.runtime.ManifestV3 => ({
   manifest_version: 3,
@@ -18,17 +18,17 @@ export const createManifest = (version: string): chrome.runtime.ManifestV3 => ({
   background: { service_worker: 'background.js' },
   content_scripts: [
     {
-      matches: BECHDELTEST_PAGES,
+      matches: BECHDELTEST_MATCH_PATTERNS,
       js: ['bechdeltest.js'],
       css: ['bechdeltest.css'],
       run_at: 'document_idle',
     },
     {
-      matches: SITES.flatMap(({ hosts }) => hosts.map(pattern)),
+      matches: SITES.flatMap(({ hosts }) => hosts.map(matchPattern)),
       js: ['catalog.js'],
       run_at: 'document_idle',
     },
   ],
   permissions: ['storage', 'alarms'],
-  host_permissions: [...new Set([...BECHDELTEST_PAGES, ...FETCH_HOSTS.map(pattern)])],
+  host_permissions: [...new Set([...BECHDELTEST_MATCH_PATTERNS, ...FETCH_HOSTS.map(matchPattern)])],
 });

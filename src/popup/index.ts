@@ -1,5 +1,5 @@
 import { clearCaches, countCacheEntries } from '../shared/cache.ts';
-import { BECHDELTEST_PAGES } from '../shared/config.ts';
+import { BECHDELTEST_MATCH_PATTERNS } from '../shared/config.ts';
 import { send, type BechdelStatus } from '../shared/messages.ts';
 
 const requireElement = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
@@ -37,7 +37,7 @@ syncButton.addEventListener('click', async () => {
 clearButton.addEventListener('click', async () => {
   clearButton.disabled = true;
   await clearCaches();
-  const tabs = await chrome.tabs.query({ url: BECHDELTEST_PAGES });
+  const tabs = await chrome.tabs.query({ url: BECHDELTEST_MATCH_PATTERNS });
   await Promise.all(tabs.map(({ id }) => (id === undefined ? null : chrome.tabs.reload(id))));
   await renderCache();
 });
