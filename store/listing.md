@@ -36,6 +36,7 @@ ON BECHDELTEST.COM
 • Bechdel scores as red, yellow and green icons, so 0, 1 and 2 no longer look alike
 • IMDb and Kinopoisk ratings before every movie, color-coded and linked
 • Up to three genres per movie
+• Poster, running time, director and stars on movie pages and when you hover over a title
 • Filters by minimum Bechdel score, IMDb rating and Kinopoisk rating
 • Genre exclusion, for example to hide horror movies
 • Filters are remembered and synced between your devices
@@ -62,7 +63,7 @@ Unofficial: not affiliated with bechdeltest.com or any of the movie sites.
 ### Single purpose
 
 Shows Bechdel Test scores from bechdeltest.com on movie catalog pages, and adds
-movie ratings, genres and filters to bechdeltest.com.
+movie ratings, genres, previews and filters to bechdeltest.com.
 
 ### Permission justifications
 
@@ -79,9 +80,13 @@ removes expired cache entries.
   public movie list.
 - query.wikidata.org — maps catalog movie IDs to IMDb IDs and IMDb IDs to
   Kinopoisk IDs.
-- api.graphql.imdb.com — loads IMDb ratings and genres for bechdeltest.com.
+- api.graphql.imdb.com — loads IMDb ratings, genres and the details in movie
+  previews for bechdeltest.com.
 - rating.kinopoisk.ru, www.kinopoisk.ru — load Kinopoisk ratings for
   bechdeltest.com, and search Kinopoisk when Wikidata has no match.
+
+Posters in the previews are ordinary images from IMDb's image server
+(m.media-amazon.com) and need no host permission.
 
 **Content scripts on movie catalogs** (IMDb, Kinopoisk, Letterboxd, TMDB, Trakt,
 Rotten Tomatoes, Metacritic, Douban, FilmAffinity, AlloCiné, Filmweb) — read the

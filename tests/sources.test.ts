@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readTitles, toMetadata, toRating } from '../src/sources/imdb.ts';
+import { readTitles, toMetadata, toPreview, toRating } from '../src/sources/imdb.ts';
 import { matchesFilm, matchesTitleAndYear, normalize } from '../src/sources/kinopoisk/match.ts';
 import { parseFilmPage, parseSearchResults } from '../src/sources/kinopoisk/parse.ts';
 import { parseRatingXml } from '../src/sources/kinopoisk/rating.ts';
@@ -35,6 +35,20 @@ describe('IMDb', () => {
 
   it('extracts only directors from the credits', () => {
     expect(toMetadata(titles.get('tt0111161')!)).toEqual(shawshank);
+  });
+
+  it('extracts a preview with a downsized poster', () => {
+    expect(toPreview(titles.get('tt0111161')!)).toEqual({
+      title: 'The Shawshank Redemption',
+      year: 1994,
+      runtimeMinutes: 142,
+      posterUrl: 'https://m.media-amazon.com/images/M/shawshank@._V1_QL75_UX280_.jpg',
+      directors: ['Frank Darabont'],
+      stars: ['Tim Robbins', 'Renee Blaine'],
+    });
+    expect(toPreview({})).toEqual({
+      title: '', year: null, runtimeMinutes: null, posterUrl: null, directors: [], stars: [],
+    });
   });
 });
 

@@ -13,6 +13,8 @@ export const CONFIG = {
   kinopoiskCandidateLimit: 3,
   kinopoiskYearTolerance: 1,
   genreLimit: 3,
+  // Twice the width it is shown at, for high-density screens.
+  posterWidthPx: 280,
 } as const;
 
 // Everything the extension fetches. Its hosts become the manifest's

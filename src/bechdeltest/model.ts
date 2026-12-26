@@ -22,6 +22,7 @@ export type SourceState =
 export type MovieView = {
   // The list row this view belongs to; null on a movie's own page.
   row: HTMLElement | null;
+  title: HTMLElement;
   badges: Record<Source, HTMLAnchorElement>;
   genres: HTMLElement;
 };

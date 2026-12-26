@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { imdbCache, kinopoiskCache } from '../src/sources/caches.ts';
 import { loadImdb } from '../src/bechdeltest/loaders/imdb.ts';
 import { loadKinopoisk } from '../src/bechdeltest/loaders/kinopoisk.ts';
+import { loadPreview } from '../src/bechdeltest/loaders/preview.ts';
 import type { MoviePatch } from '../src/bechdeltest/model.ts';
 import { fixture, mockFetch, requestedUrls } from './helpers.ts';
 
@@ -104,5 +105,17 @@ describe('loadImdb', () => {
     await loadImdb(['tt1', 'tt2'], update);
 
     expect([...patches.values()].map(({ imdb }) => imdb?.status)).toEqual(['error', 'error']);
+  });
+});
+
+describe('loadPreview', () => {
+  it('retries a failed request but asks for a loaded title only once', async () => {
+    mockFetch(() => 'network');
+    await expect(loadPreview('tt0111161')).rejects.toThrow('Could not connect');
+
+    const transport = mockFetch(() => ({ text: fixture('imdb-graphql.json').replace(/"errors": \[[^]*\]/, '"errors": []') }));
+    await expect(loadPreview('tt0111161')).resolves.toMatchObject({ title: 'The Shawshank Redemption' });
+    await loadPreview('tt0111161');
+    expect(transport).toHaveBeenCalledTimes(1);
   });
 });

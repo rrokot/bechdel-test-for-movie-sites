@@ -6,9 +6,15 @@
       "titleText": { "text": "The Shawshank Redemption" },
       "originalTitleText": { "text": "The Shawshank Redemption" },
       "releaseYear": { "year": 1994 },
+      "runtime": { "seconds": 8520 },
+      "primaryImage": { "url": "https://m.media-amazon.com/images/M/shawshank@._V1_.jpg" },
       "principalCredits": [
         { "credits": [{ "category": { "id": "director" }, "name": { "nameText": { "text": "Frank Darabont" } } }] },
-        { "credits": [{ "category": { "id": "writer" }, "name": { "nameText": { "text": "Stephen King" } } }] }
+        { "credits": [{ "category": { "id": "writer" }, "name": { "nameText": { "text": "Stephen King" } } }] },
+        { "credits": [
+          { "category": { "id": "actor" }, "name": { "nameText": { "text": "Tim Robbins" } } },
+          { "category": { "id": "actress" }, "name": { "nameText": { "text": "Renee Blaine" } } }
+        ] }
       ]
     },
     "t1": {

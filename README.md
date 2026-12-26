@@ -49,6 +49,8 @@ them.
 - IMDb and Kinopoisk (KP) ratings before each movie title, color-coded and
   linked to the title pages
 - Up to three IMDb genres per movie
+- Poster, running time, director and stars on every movie's page, and in a
+  preview when you hover over a title in a list
 - Filters by minimum Bechdel score, IMDb rating and KP rating right above
   their columns, plus genre exclusion; settings sync across tabs and devices
 

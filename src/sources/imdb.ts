@@ -14,6 +14,15 @@ export type ImdbMetadata = {
   directors: string[];
 };
 
+export type ImdbPreview = {
+  title: string;
+  year: number | null;
+  runtimeMinutes: number | null;
+  posterUrl: string | null;
+  directors: string[];
+  stars: string[];
+};
+
 type TextField = { text?: string | null } | null;
 
 export type RawTitle = {
@@ -22,6 +31,8 @@ export type RawTitle = {
   titleText?: TextField;
   originalTitleText?: TextField;
   releaseYear?: { year?: number | null } | null;
+  runtime?: { seconds?: number | null } | null;
+  primaryImage?: { url?: string | null } | null;
   principalCredits?: {
     credits?: { category?: { id?: string } | null; name?: { nameText?: TextField } | null }[] | null;
   }[] | null;
@@ -89,16 +100,38 @@ export const toRating = (title: RawTitle | null): ImdbRating => ({
     .slice(0, CONFIG.genreLimit),
 });
 
+const namesCreditedAs = (title: RawTitle | null, ...categories: string[]) => (
+  (title?.principalCredits ?? [])
+    .flatMap((group) => group.credits ?? [])
+    .filter((credit) => categories.includes(credit.category?.id ?? ''))
+    .map((credit) => credit.name?.nameText?.text)
+    .filter((name): name is string => Boolean(name))
+);
+
 export const toMetadata = (title: RawTitle | null): ImdbMetadata => ({
   title: title?.titleText?.text ?? '',
   originalTitle: title?.originalTitleText?.text ?? '',
   year: integerOrNull(title?.releaseYear?.year),
-  directors: (title?.principalCredits ?? [])
-    .flatMap((group) => group.credits ?? [])
-    .filter((credit) => credit.category?.id === 'director')
-    .map((credit) => credit.name?.nameText?.text)
-    .filter((name): name is string => Boolean(name)),
+  directors: namesCreditedAs(title, 'director'),
 });
+
+// IMDb's image server resizes a picture on request: originals are up to
+// 3000 px wide, and the size goes into the file name.
+const ORIGINAL_SIZE_SUFFIX = /\._V1_(?=\.\w+$)/;
+const resizePoster = (url: string) => url.replace(ORIGINAL_SIZE_SUFFIX, `._V1_QL75_UX${CONFIG.posterWidthPx}_`);
+
+export const toPreview = (title: RawTitle): ImdbPreview => {
+  const runtimeSeconds = finiteOrNull(title.runtime?.seconds);
+  const posterUrl = title.primaryImage?.url;
+  return {
+    title: title.titleText?.text ?? '',
+    year: integerOrNull(title.releaseYear?.year),
+    runtimeMinutes: runtimeSeconds === null ? null : Math.round(runtimeSeconds / 60),
+    posterUrl: posterUrl ? resizePoster(posterUrl) : null,
+    directors: namesCreditedAs(title, 'director'),
+    stars: namesCreditedAs(title, 'actor', 'actress'),
+  };
+};
 
 export const fetchImdbRatings = async (ids: readonly string[]) => mapValues(
   await queryTitles(ids, 'ratingsSummary { aggregateRating voteCount } genres { genres { text } }'),
@@ -114,3 +147,15 @@ export const fetchImdbMetadata = async (ids: readonly string[]) => mapValues(
   `),
   toMetadata,
 );
+
+export const fetchImdbPreview = async (id: string) => {
+  const title = (await queryTitles([id], `
+    titleText { text }
+    releaseYear { year }
+    runtime { seconds }
+    primaryImage { url }
+    principalCredits { credits { category { id } name { nameText { text } } } }
+  `)).get(id);
+  if (title === undefined) throw new Error(`IMDb returned an error for ${id}`);
+  return title && toPreview(title);
+};

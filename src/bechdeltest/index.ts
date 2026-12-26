@@ -1,9 +1,11 @@
 import { loadImdb } from './loaders/imdb.ts';
 import { loadKinopoisk } from './loaders/kinopoisk.ts';
+import { loadPreview } from './loaders/preview.ts';
 import { progress, type MoviePatch, type Source, type Update } from './model.ts';
 import { collectMovies, renderMovie } from './ui/badges.ts';
 import { applyFilters, findList, loadFilters, onFiltersChanged, saveFilters, type Filters } from './ui/filters.ts';
 import { mountPanel } from './ui/panel.ts';
+import { mountListPreview, mountPagePreview } from './ui/preview.ts';
 
 const unexpectedErrorPatch = (source: Source): MoviePatch => {
   const state = { status: 'error', reason: 'unexpected' } as const;
@@ -13,6 +15,8 @@ const unexpectedErrorPatch = (source: Source): MoviePatch => {
 const main = async () => {
   const movies = collectMovies(document);
   if (!movies.size) return;
+  mountListPreview(movies.values(), loadPreview);
+  void mountPagePreview(movies.values(), loadPreview);
 
   const list = findList(movies.values());
   let filters: Filters = await loadFilters();

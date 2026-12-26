@@ -58,18 +58,18 @@ const createBadge = (source: Source) => {
   return badge;
 };
 
-const createView = (anchor: Element, row: HTMLElement | null): MovieView => {
+const createView = (title: HTMLElement, row: HTMLElement | null): MovieView => {
   const badges = { kinopoisk: createBadge('kinopoisk'), imdb: createBadge('imdb') };
   const ratings = document.createElement('span');
   ratings.className = 'bte-ratings';
   ratings.append(badges.imdb, badges.kinopoisk);
   const genres = document.createElement('span');
   genres.className = 'bte-genres';
-  anchor.before(ratings);
+  title.before(ratings);
   // List rows become a grid of fixed columns that the filter bar lines up with.
   row?.classList.add('bte-row');
-  anchor.after(genres);
-  return { row, badges, genres };
+  title.after(genres);
+  return { row, title, badges, genres };
 };
 
 const badgeContent = (source: Source, state: SourceState) => {
@@ -135,10 +135,10 @@ export const collectMovies = (root: ParentNode) => {
 
   root.querySelectorAll<HTMLElement>(SELECTORS.row).forEach((row) => {
     const imdbId = extractImdbId(row.querySelector(SELECTORS.imdbLink)?.getAttribute('href'));
-    const title = row.querySelector(SELECTORS.rowTitle);
+    const title = row.querySelector<HTMLElement>(SELECTORS.rowTitle);
     if (imdbId && title) add(imdbId, createView(title, row), bechdelScore(row));
   });
-  root.querySelectorAll(SELECTORS.pageTitle).forEach((link) => {
+  root.querySelectorAll<HTMLElement>(SELECTORS.pageTitle).forEach((link) => {
     const imdbId = extractImdbId(link.getAttribute('href'));
     if (imdbId) add(imdbId, createView(link, null), null);
   });

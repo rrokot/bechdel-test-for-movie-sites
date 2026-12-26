@@ -1,4 +1,5 @@
 import type { progress } from '../model.ts';
+import { createElement } from './dom.ts';
 import type { Filters } from './filters.ts';
 
 type Progress = ReturnType<typeof progress>;
@@ -14,28 +15,6 @@ const CONTROLS: { key: NumericFilter; name: string; logo: string; title: string;
   { key: 'imdbMin', name: 'IMDb', logo: 'imdb', title: 'Minimum IMDb rating', values: [5, 6, 7, 8, 9] },
   { key: 'kinopoiskMin', name: 'Kinopoisk', logo: 'kinopoisk', title: 'Minimum Kinopoisk rating', values: [5, 6, 7, 8, 9] },
 ];
-
-type Props = Partial<{
-  className: string;
-  textContent: string;
-  title: string;
-  value: string;
-  type: string;
-  role: string;
-  ariaLive: string;
-  ariaLabel: string;
-  hidden: boolean;
-}>;
-
-const createElement = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Props = {},
-  children: (Node | string)[] = [],
-) => {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-};
 
 const createSelect = (values: number[]) => createElement('select', {}, [
   createElement('option', { value: '', textContent: '–' }),

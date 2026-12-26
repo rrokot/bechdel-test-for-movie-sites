@@ -5,18 +5,24 @@ it has no servers of its own.
 
 ## What the extension requests
 
-To show its badges and ratings, the extension requests public data from:
+To show its badges, ratings and movie previews, the extension requests public
+data from:
 
 - **bechdeltest.com** — the public movie list with Bechdel Test scores;
 - **Wikidata** (query.wikidata.org) — IMDb IDs for catalog movie IDs, and
   Kinopoisk IDs for IMDb IDs;
 - **IMDb** (api.graphql.imdb.com) — ratings, genres and basic movie details;
+- **IMDb's image server** (m.media-amazon.com) — the poster of a movie whose
+  page you open, or whose title you hover over or focus, on bechdeltest.com;
 - **Kinopoisk** (rating.kinopoisk.ru, www.kinopoisk.ru) — ratings, and its
   search when Wikidata has no match.
 
-These requests contain only movie IDs and movie titles. Requests to Kinopoisk
-carry the browser's existing Kinopoisk cookies, as a visit to the site would;
-the extension never reads them.
+These requests contain only movie IDs, movie titles and poster addresses. The
+details and the poster for a preview are requested only when you open the
+movie's page or hover over or focus its title, and the poster request does not
+say which page it is shown on. Requests to Kinopoisk carry the browser's
+existing Kinopoisk cookies, as a visit to the site would; the extension never
+reads them.
 
 ## What the extension stores
 
